@@ -96,7 +96,7 @@ jobs:
           if [ -n "$CLICKS" ]; then
             ( for c in $CLICKS; do at=${c%%:*}; xy=${c#*:}
                 while [ $(( $(date +%s) - START )) -lt $at ]; do sleep 1; done
-                xdotool mousemove ${xy%,*} ${xy#*,} click 1; echo "[smoke] click $xy at ${at}s" >> /tmp/clicks.txt
+                xdotool mousemove ${xy%,*} ${xy#*,} mousedown 1 sleep 0.4 mouseup 1; echo "[smoke] click $xy at ${at}s" >> /tmp/clicks.txt
                 sleep 3; import -display :99 -window root /tmp/shot_click_${at}.png 2>/dev/null
               done ) & 
           fi
