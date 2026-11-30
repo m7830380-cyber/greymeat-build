@@ -8,6 +8,9 @@ on:
       smoke_seconds:
         description: 'seconds to run the game on a virtual screen as a test (0 = skip)'
         default: '240'
+      smoke_clicks:
+        description: 'optional test clicks "SEC:X,Y SEC:X,Y ..." (seconds after start, 1280x720 screen); a screenshot is taken 3 s after each'
+        default: ''
 permissions: {contents: read}
 env:
   PRIV: m7830380-cyber/greymeat-ios
@@ -81,13 +84,22 @@ jobs:
         if: inputs.smoke_seconds != '0'
         run: |
           set +e
-          sudo apt-get -qq update && sudo apt-get -qq install -y xvfb libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri imagemagick x11-utils > /dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y xvfb libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri imagemagick x11-utils xdotool > /dev/null
           rm -rf /tmp/run && cp -r /tmp/pkg/Greymeat-L4T /tmp/run && cd /tmp/run
           Xvfb :99 -screen 0 1280x720x24 & XPID=$!
           sleep 2
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy
+          START=$(date +%s)
           ./Greymeat.sh > run.txt 2>&1 & GPID=$!
           T=${{ inputs.smoke_seconds }}
+          CLICKS="${{ inputs.smoke_clicks }}"
+          if [ -n "$CLICKS" ]; then
+            ( for c in $CLICKS; do at=${c%%:*}; xy=${c#*:}
+                while [ $(( $(date +%s) - START )) -lt $at ]; do sleep 1; done
+                xdotool mousemove ${xy%,*} ${xy#*,} click 1; echo "[smoke] click $xy at ${at}s" >> /tmp/clicks.txt
+                sleep 3; import -display :99 -window root /tmp/shot_click_${at}.png 2>/dev/null
+              done ) & 
+          fi
           for s in $(seq 30 30 $T); do
             sleep 30; kill -0 $GPID 2>/dev/null || { echo "exited after ~${s}s"; break; }
             import -display :99 -window root /tmp/shot_${s}.png 2>/dev/null
@@ -97,6 +109,7 @@ jobs:
           echo "---- Greymeat lines"; grep -a -E "\[Greymeat|AOT metadata|HybridCLR" run.txt | head -40
           echo "---- errors"; grep -a -i -E "error|exception|missing:|crash|abort" run.txt | grep -v -i warning | head -60
           echo "---- tail"; tail -n 60 run.txt
+          cat /tmp/clicks.txt 2>/dev/null
           mkdir -p /tmp/smoke && cp run.txt /tmp/smoke/ && cp /tmp/shot_*.png /tmp/smoke/ 2>/dev/null
           ls /tmp/smoke
           exit 0
