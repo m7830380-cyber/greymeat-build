@@ -144,6 +144,18 @@ namespace GreyShim
         public static void SetFullScreen(bool v) { }
         public static bool GetFullScreen() => true;
 
+        /// 1.3.6 Display221 / Video settings read Screen.mainWindowDisplayInfo, which throws NotSupportedException on
+        /// iOS/Android ("only supported on Linux, macOS and Windows Standalone"); thrown inside OnGUI it blanked the
+        /// whole settings panel. Phones are one fullscreen window covering the display.
+        public static DisplayInfo MainWindowDisplayInfo()
+        {
+            var r = Screen.currentResolution;
+            int w = Mathf.Max(Screen.width, r.width), h = Mathf.Max(Screen.height, r.height);
+            return new DisplayInfo { width = w, height = h, refreshRate = r.refreshRateRatio, workArea = new RectInt(0, 0, w, h), name = "Main" };
+        }
+        public static FullScreenMode GetFullScreenMode() => FullScreenMode.FullScreenWindow;
+        public static void SetFullScreenMode(FullScreenMode mode) { }
+
         /// The game asks for vsync 1 / caps; on iOS we always run at the display rate (up to 120 Hz).
         public static int FrameRate = -1;
         public static void SetTargetFrameRate(int fps) { ApplyFrameRate(); }

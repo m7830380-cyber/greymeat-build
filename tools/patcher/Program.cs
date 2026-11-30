@@ -363,6 +363,9 @@ static partial class Program
             n += RedirectStatic(c, screen, "SetResolution", "Platform", "SetResolution");
             n += RedirectStatic(c, screen, "set_fullScreen", "Platform", "SetFullScreen");
             n += RedirectStatic(c, screen, "get_fullScreen", "Platform", "GetFullScreen");
+            n += RedirectStatic(c, screen, "get_fullScreenMode", "Platform", "GetFullScreenMode");
+            n += RedirectStatic(c, screen, "set_fullScreenMode", "Platform", "SetFullScreenMode");
+            n += RedirectStatic(c, screen, "get_mainWindowDisplayInfo", "Platform", "MainWindowDisplayInfo");
         }
         n += RedirectStatic(c, "UnityEngine.Application", "Quit", "Platform", "Quit");
         n += RedirectStatic(c, "UnityEngine.Application", "get_dataPath", "Platform", "DataPath");
