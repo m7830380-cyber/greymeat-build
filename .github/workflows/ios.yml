@@ -240,4 +240,4 @@ jobs:
         run: |
           gh release view ipa -R ${{ env.PRIV }} > /dev/null 2>&1 || gh release create ipa -R ${{ env.PRIV }} --title "Greymeat iOS" --notes "TrollStore IPA" --prerelease
           gh release upload ipa Greymeat.ipa --clobber -R ${{ env.PRIV }}
-          gh release edit ipa -R ${{ env.PRIV }} --notes "Mobile port by piece89 (Discord). Run ${{ github.run_number }} (${{ github.sha }})"
+          gh release edit ipa -R ${{ env.PRIV }} --notes "port idea by piece89 · port developer dev.magician. Run ${{ github.run_number }} (${{ github.sha }})"

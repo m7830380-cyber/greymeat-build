@@ -1,5 +1,5 @@
 Greymeat - native Switch build for Switchroot L4T Ubuntu
-mobile port by piece89 (Discord)
+port idea by piece89 · port developer dev.magician
 
 Install
   1. Copy Greymeat-L4T.tar.gz to the Switch (L4T), then in a terminal:

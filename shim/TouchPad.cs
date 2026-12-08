@@ -126,10 +126,10 @@ namespace GreyShim
             m_MenuRmb = new Btn { Label = "RMB", Key = KeyCode.None, Page = -2, X = L(0.08f), Y = T(0.22f), R = sm, Kind = Kind.Toggle, On = m_MenuRmb != null && m_MenuRmb.On };
             m_Btns.Add(m_MenuRmb);
             // page 1: everything else (grid)
-            string[] labels = { "LIE", "THROW", "BUTT/CAR LT", "ITEM", "PICK ITEM", "HOLSTER", "LIGHT", "ROPE", "SLOW", "VIEW", "SPAWN", "REGEN", "GOD", "FLY", "ALLY", "X-RAY", "SUPPR", "SELF AIM", "CHAT", "PHOTO",
+            string[] labels = { "LIE", "THROW", "BUTT/CAR LT", "ITEM", "TRAPS", "WPN SEL", "HOLSTER", "LIGHT", "ROPE", "SLOW", "VIEW", "SPAWN", "REGEN", "GOD", "FLY", "ALLY", "X-RAY", "SUPPR", "SELF AIM", "CHAT", "PHOTO",
                                 "1", "2", "3", "4", "5", "6", "7 MEDIC", "MONSTER", "DART SELF", "BOLT-", "BOLT+", "CLEAN", "CLEAR", "DELETE",
                                 "DUMMY+", "NEW DUMMY", "REPLAY", "STATUS", "TUTORIAL", "LOOK-", "LOOK+", "ALPHA" };
-            KeyCode[] keys = { KeyCode.LeftAlt, KeyCode.Mouse2, KeyCode.L, KeyCode.B, KeyCode.V, KeyCode.X, KeyCode.G, KeyCode.H, KeyCode.CapsLock, KeyCode.F5, KeyCode.Tab, KeyCode.Y, KeyCode.F2, KeyCode.BackQuote, KeyCode.I, KeyCode.F3, KeyCode.Z, KeyCode.J, KeyCode.T, KeyCode.F4,
+            KeyCode[] keys = { KeyCode.LeftAlt, KeyCode.Mouse2, KeyCode.L, KeyCode.B, KeyCode.F9, KeyCode.V, KeyCode.X, KeyCode.G, KeyCode.H, KeyCode.CapsLock, KeyCode.F5, KeyCode.Tab, KeyCode.Y, KeyCode.F2, KeyCode.BackQuote, KeyCode.I, KeyCode.F3, KeyCode.Z, KeyCode.J, KeyCode.T, KeyCode.F4,
                                KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.F7, KeyCode.U, KeyCode.Minus, KeyCode.Equals, KeyCode.K, KeyCode.Comma, KeyCode.Delete,
                                KeyCode.M, KeyCode.N, KeyCode.F6, KeyCode.F1, KeyCode.F8, KeyCode.None, KeyCode.None, KeyCode.None };
             int cols = 8;
@@ -138,7 +138,7 @@ namespace GreyShim
             {
                 float x = gx + (i % cols) * step, y = gy + (i / cols) * step;
                 Action tap = null;
-                Kind kind = labels[i] == "SELF AIM" || labels[i] == "ALLY" ? Kind.Hold : Kind.Tap;   // ally: hold I = command wheel
+                Kind kind = labels[i] == "SELF AIM" || labels[i] == "ALLY" || labels[i] == "WPN SEL" ? Kind.Hold : Kind.Tap;   // ally: hold I = command wheel; wpn sel: hold V = weapon selector
                 if (labels[i] == "LOOK-") tap = () => SetLook(LookSpeed / 1.2f);
                 if (labels[i] == "LOOK+") tap = () => SetLook(LookSpeed * 1.2f);
                 if (labels[i] == "ALPHA") tap = () => { Alpha = Alpha > 0.8f ? 0.2f : Alpha + 0.2f; PlayerPrefs.SetFloat("ios_alpha", Alpha); };

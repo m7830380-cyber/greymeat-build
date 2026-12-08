@@ -105,7 +105,7 @@ namespace GreyShim
         public static void Quit(int code) => Quit();
 
         /// Main menu version line (Menu.MainCards: "alpha V… / LEV FILIPPOV" up to 1.3.5, "alpha 1.3.6" top-right since): draws it, then the port credit after it in smaller text.
-        public const string PortCredit = "mobile port by piece89 (Discord)";
+        public const string PortCredit = "port idea by piece89 · port developer dev.magician";
         static GUIStyle s_Credit;
         static GUIStyle s_CreditSrc;
         public static void CreatorLabel(Rect r, string text, GUIStyle style)
@@ -129,10 +129,10 @@ namespace GreyShim
             var old = GUI.color;
             GUI.color = new Color(old.r, old.g, old.b, old.a * 0.7f);
             bool right = style.alignment == TextAnchor.UpperRight || style.alignment == TextAnchor.MiddleRight || style.alignment == TextAnchor.LowerRight;
-            if (right)   // 1.3.6 home screen: version is right-aligned at the top-right, credit goes to its left
-                GUI.Label(new Rect(r.xMax - w - 14f - 500f, r.y + dy * 0.85f, 500f, r.height), PortCredit + "   /", s_Credit);
+            if (right)   // 1.3.6+ home screen: version is right-aligned at the top-right, credit goes to its left
+                GUI.Label(new Rect(r.xMax - w - 14f - 650f, r.y + dy * 0.85f, 650f, r.height), PortCredit + "   /", s_Credit);
             else
-                GUI.Label(new Rect(r.x + w + 14f, r.y + dy * 0.85f, 400f, r.height), "/   " + PortCredit, s_Credit);
+                GUI.Label(new Rect(r.x + w + 14f, r.y + dy * 0.85f, 650f, r.height), "/   " + PortCredit, s_Credit);
             GUI.color = old;
         }
 

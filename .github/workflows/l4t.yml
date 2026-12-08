@@ -123,4 +123,4 @@ jobs:
           if [ -d /tmp/smoke ]; then (cd /tmp/smoke && zip -q /tmp/l4t-smoke.zip *) && F="$F /tmp/l4t-smoke.zip"; fi
           gh release view l4t -R ${{ env.PRIV }} > /dev/null 2>&1 || gh release create l4t -R ${{ env.PRIV }} --title "Greymeat L4T (Switch Linux)" --notes "L4T" --prerelease
           gh release upload l4t $F --clobber -R ${{ env.PRIV }}
-          gh release edit l4t -R ${{ env.PRIV }} --notes "Mobile port by piece89 (Discord). Native arm64 for Switchroot L4T Ubuntu (Bogodroid NEO $BOGODROID_REF). Run ${{ github.run_number }} (${{ github.sha }})"
+          gh release edit l4t -R ${{ env.PRIV }} --notes "port idea by piece89 · port developer dev.magician. Native arm64 for Switchroot L4T Ubuntu (Bogodroid NEO $BOGODROID_REF). Run ${{ github.run_number }} (${{ github.sha }})"

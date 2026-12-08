@@ -190,4 +190,4 @@ jobs:
         run: |
           gh release view apk -R ${{ env.PRIV }} > /dev/null 2>&1 || gh release create apk -R ${{ env.PRIV }} --title "Greymeat Android" --notes "APK" --prerelease
           gh release upload apk Greymeat.apk Greymeat-BlueStacks.apk --clobber -R ${{ env.PRIV }}
-          gh release edit apk -R ${{ env.PRIV }} --notes "Mobile port by piece89 (Discord). Run ${{ github.run_number }} (${{ github.sha }})"
+          gh release edit apk -R ${{ env.PRIV }} --notes "port idea by piece89 · port developer dev.magician. Run ${{ github.run_number }} (${{ github.sha }})"
