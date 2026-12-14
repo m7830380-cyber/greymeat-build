@@ -107,7 +107,7 @@ namespace GreyShim
             float big = 0.085f, mid = 0.065f, sm = 0.05f;
             // right thumb cluster
             Add("FIRE", KeyCode.None, 0, R(0.13f), B(0.40f), big, mouse: 0);
-            Add("RMB", KeyCode.None, 0, R(0.33f), B(0.47f), mid, Kind.Toggle, mouse: 1);        // aim / right claw
+            Add("RMB", KeyCode.None, 0, R(0.33f), B(0.47f), mid, mouse: 1);        // aim / right claw
             Add("FISTS", KeyCode.X, 0, R(0.50f), B(0.50f), sm, Kind.Tap);          // holster = fists
             Add("X-RAY", KeyCode.F3, 0, R(0.54f), T(0.10f), sm, Kind.Tap);
             Add("JUMP", KeyCode.Space, 0, R(0.13f), B(0.15f), big);
