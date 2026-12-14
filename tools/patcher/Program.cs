@@ -27,7 +27,7 @@ static partial class Program
         return 1;
     }
 
-    static readonly string[] Shipped = { "Assembly-CSharp.dll", "Greymeat.ModApi.dll", "com.rlabrecque.steamworks.net.dll" };
+    static readonly string[] Shipped = { "Assembly-CSharp.dll", "Greymeat.ModApi.dll", "com.rlabrecque.steamworks.net.dll", "LiteNetLib.dll" };
 
     static int Patch(string inDir, string shimPath, string outDir)
     {
