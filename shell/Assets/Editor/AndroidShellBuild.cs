@@ -48,6 +48,7 @@ public static class AndroidShellBuild
         PlayerSettings.allowUnsafeCode = true;
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; // Unity 6000.6 dropped x86_64
         PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26; // Unity 6000.6 minimum
+        PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36; // pin to installed SDK (AGP 9.0.0 tested up to 36.1)
         PlayerSettings.Android.useCustomKeystore = false;
         PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed; // game update check uses http (PlayerSettings blob is copied into the game data)
         PlayerSettings.Android.renderOutsideSafeArea = true;
