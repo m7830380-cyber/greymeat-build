@@ -87,6 +87,16 @@ static partial class Program
             n++;
         }
         n += MakeNoOp(c, rooms, "StartupInvite", 0);
+        // AOT (IL2CPP) has no JIT; Prime412 calls MethodHandle.GetFunctionPointer() across 14 types which can throw NotSupportedException.
+        var warmup = c.Mod.GetType("CombatWarmup337");
+        var prime = warmup?.Methods.FirstOrDefault(x => x.Name == "Prime412");
+        if (prime != null)
+        {
+            var il = NewBody(prime);
+            il.Emit(OpCodes.Ldnull);
+            il.Emit(OpCodes.Ret);
+            n++;
+        }
         n += PortCredit(c);
         return n;
     }

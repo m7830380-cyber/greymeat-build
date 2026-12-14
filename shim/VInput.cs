@@ -160,6 +160,8 @@ namespace GreyShim
         {
             switch (axis)
             {
+                case "Horizontal": return (GetKey(KeyCode.D) ? 1f : 0f) - (GetKey(KeyCode.A) ? 1f : 0f);
+                case "Vertical": return (GetKey(KeyCode.W) ? 1f : 0f) - (GetKey(KeyCode.S) ? 1f : 0f);
                 case "Mouse ScrollWheel": return scrollThisFrame.y * 0.1f;
                 case "Mouse X": return mouseDeltaThisFrame.x * 0.1f;
                 case "Mouse Y": return mouseDeltaThisFrame.y * 0.1f;

@@ -107,7 +107,7 @@ namespace GreyShim
             float big = 0.085f, mid = 0.065f, sm = 0.05f;
             // right thumb cluster
             Add("FIRE", KeyCode.None, 0, R(0.13f), B(0.40f), big, mouse: 0);
-            Add("RMB", KeyCode.None, 0, R(0.33f), B(0.47f), mid, mouse: 1);        // aim / right claw
+            Add("RMB", KeyCode.None, 0, R(0.33f), B(0.47f), mid, Kind.Toggle, mouse: 1);        // aim / right claw
             Add("FISTS", KeyCode.X, 0, R(0.50f), B(0.50f), sm, Kind.Tap);          // holster = fists
             Add("X-RAY", KeyCode.F3, 0, R(0.54f), T(0.10f), sm, Kind.Tap);
             Add("JUMP", KeyCode.Space, 0, R(0.13f), B(0.15f), big);
@@ -129,9 +129,9 @@ namespace GreyShim
             string[] labels = { "LIE", "THROW", "BUTT/CAR LT", "ITEM", "TRAPS", "WPN SEL", "HOLSTER", "LIGHT", "ROPE", "SLOW", "VIEW", "SPAWN", "REGEN", "GOD", "FLY", "ALLY", "X-RAY", "SUPPR", "SELF AIM", "CHAT", "PHOTO",
                                 "1", "2", "3", "4", "5", "6", "7 MEDIC", "MONSTER", "DART SELF", "BOLT-", "BOLT+", "CLEAN", "CLEAR", "DELETE",
                                 "DUMMY+", "NEW DUMMY", "REPLAY", "STATUS", "TUTORIAL", "LOOK-", "LOOK+", "ALPHA" };
-            KeyCode[] keys = { KeyCode.LeftAlt, KeyCode.Mouse2, KeyCode.L, KeyCode.B, KeyCode.F9, KeyCode.V, KeyCode.X, KeyCode.G, KeyCode.H, KeyCode.CapsLock, KeyCode.F5, KeyCode.Tab, KeyCode.Y, KeyCode.F2, KeyCode.BackQuote, KeyCode.I, KeyCode.F3, KeyCode.Z, KeyCode.J, KeyCode.T, KeyCode.F4,
+            KeyCode[] keys = { KeyCode.LeftAlt, KeyCode.Mouse2, KeyCode.L, KeyCode.B, KeyCode.C, KeyCode.V, KeyCode.X, KeyCode.G, KeyCode.H, KeyCode.CapsLock, KeyCode.F5, KeyCode.Tab, KeyCode.Y, KeyCode.F2, KeyCode.BackQuote, KeyCode.I, KeyCode.F3, KeyCode.Z, KeyCode.J, KeyCode.T, KeyCode.F4,
                                KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.F7, KeyCode.U, KeyCode.Minus, KeyCode.Equals, KeyCode.K, KeyCode.Comma, KeyCode.Delete,
-                               KeyCode.M, KeyCode.N, KeyCode.F6, KeyCode.F1, KeyCode.F8, KeyCode.None, KeyCode.None, KeyCode.None };
+                               KeyCode.M, KeyCode.N, KeyCode.F6, KeyCode.F1, KeyCode.F10, KeyCode.None, KeyCode.None, KeyCode.None };
             int cols = 8;
             float gx = s.xMin + 0.26f * h, gy = T(0.24f), step = 0.12f * h;
             for (int i = 0; i < labels.Length; i++)
@@ -217,9 +217,11 @@ namespace GreyShim
                 if (t.fingerId == m_Pointer) { prim = t; havePrim = true; }
             }
             foreach (var b in m_Btns)
-                if (b.Kind == Kind.Toggle && b.On && b.Key != KeyCode.None)
+                if (b.Kind == Kind.Toggle && b.On && b.Page != -2)
                 {
-                    if (!game) b.On = false; else VInput.SetKey(b.Key, true);
+                    if (!game) b.On = false;
+                    else if (b.Mouse >= 0) VInput.SetMouseButton(b.Mouse, true);
+                    else if (b.Key != KeyCode.None) VInput.SetKey(b.Key, true);
                 }
 
             if (!game)
