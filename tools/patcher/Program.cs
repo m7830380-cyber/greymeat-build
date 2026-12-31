@@ -27,7 +27,68 @@ static partial class Program
         return 1;
     }
 
-    static readonly string[] Shipped = { "Assembly-CSharp.dll", "Greymeat.ModApi.dll", "com.rlabrecque.steamworks.net.dll", "LiteNetLib.dll" };
+    static readonly string[] Shipped = { "Assembly-CSharp.dll", "Greymeat.ModApi.dll", "com.rlabrecque.steamworks.net.dll", "LiteNetLib.dll", "Mono.Cecil.dll" };
+
+    // Exclude Mono.Cecil.dll from the Unity Editor (which already loads its own Mono.Cecil)
+    // while keeping it enabled for Android and iOS player builds (used by ModPropertyBinding520).
+    const string MonoCecilMeta = @"fileFormatVersion: 2
+guid: 7b5e3f9c4a1d4e8b9c2a6f0e1d3b5a7c
+PluginImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  iconMap: {}
+  executionOrder: {}
+  defineConstraints: []
+  isPreloaded: 0
+  isOverridable: 0
+  isExplicitlyReferenced: 0
+  validateReferences: 1
+  platformData:
+  - first:
+      : Any
+    second:
+      enabled: 0
+      settings:
+        Exclude Android: 0
+        Exclude Editor: 1
+        Exclude Linux64: 1
+        Exclude OSXUniversal: 1
+        Exclude WebGL: 1
+        Exclude Win: 1
+        Exclude Win64: 1
+        Exclude iOS: 0
+  - first:
+      Android: Android
+    second:
+      enabled: 1
+      settings:
+        CPU: AnyCPU
+  - first:
+      Any: 
+    second:
+      enabled: 0
+      settings: {}
+  - first:
+      Editor: Editor
+    second:
+      enabled: 0
+      settings:
+        CPU: AnyCPU
+        DefaultValueInitialized: true
+        OS: AnyOS
+  - first:
+      iPhone: iOS
+    second:
+      enabled: 1
+      settings:
+        AddToEmbeddedBinaries: false
+        CPU: AnyCPU
+        CompileFlags: 
+        FrameworkDependencies: 
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+";
 
     static int Patch(string inDir, string shimPath, string outDir)
     {
@@ -40,7 +101,9 @@ static partial class Program
         int total = 0, failures = 0;
         foreach (var name in Shipped)
         {
-            var asm = AssemblyDefinition.ReadAssembly(Path.Combine(inDir, name), rp);
+            string srcPath = Path.Combine(inDir, name);
+            if (!File.Exists(srcPath)) continue;
+            var asm = AssemblyDefinition.ReadAssembly(srcPath, rp);
             var ctx = new Ctx(asm.MainModule, shim.MainModule);
             var counts = new List<string>();
             int Step(string what, int k) { if (k > 0) counts.Add($"{what} {k}"); return k; }
@@ -55,6 +118,7 @@ static partial class Program
             if (InputRedirect.Contains(an)) n += Step("input", RedirectInput(ctx));
             total += n; failures += ctx.Failures;
             asm.Write(Path.Combine(outDir, name));
+            if (name == "Mono.Cecil.dll") File.WriteAllText(Path.Combine(outDir, name + ".meta"), MonoCecilMeta);
             Console.WriteLine($"{name}: {n} patches ({string.Join(", ", counts)}){(ctx.Failures > 0 ? $", {ctx.Failures} FAILED" : "")}");
         }
         File.Copy(shimPath, Path.Combine(outDir, ShimName + ".dll"), true);
