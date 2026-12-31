@@ -104,6 +104,9 @@ namespace GreyShim
         }
         public static void Quit(int code) => Quit();
 
+        /// Empty coroutine used to skip desktop-only startup shader/layout warmups that stall or hang on mobile GPUs.
+        public static System.Collections.IEnumerator EmptyCoroutine() => Array.Empty<object>().GetEnumerator();
+
         /// Main menu version line (Menu.MainCards: "alpha V… / LEV FILIPPOV" up to 1.3.5, "alpha 1.3.6" top-right since): draws it, then the port credit after it in smaller text.
         public const string PortCredit = "port idea by piece89 · port developer dev.magician";
         static GUIStyle s_Credit;

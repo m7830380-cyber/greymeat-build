@@ -87,15 +87,27 @@ static partial class Program
             n++;
         }
         n += MakeNoOp(c, rooms, "StartupInvite", 0);
-        // AOT (IL2CPP) has no JIT; Prime412 calls MethodHandle.GetFunctionPointer() across 14 types which can throw NotSupportedException.
-        var warmup = c.Mod.GetType("CombatWarmup337");
-        var prime = warmup?.Methods.FirstOrDefault(x => x.Name == "Prime412");
-        if (prime != null)
+        // Desktop-only startup warmups:
+        // * CombatWarmup337.Prime412 calls MethodHandle.GetFunctionPointer() across 14 types (AOT/IL2CPP has no JIT).
+        // * CombatWarmup337.Prepare runs ShaderVariantCollection.WarmUpProgressively + offscreen Camera.Render() with spot shadows,
+        //   and Bootstrap.WarmGutShader runs WarmUpProgressively again — on mobile GLES3/Metal this adds a long black-screen delay
+        //   and stalls/hangs permanently on some Android GPU drivers.
+        // * Bootstrap.PreloadBodyVariants preloads variants across frames at startup (already skipped in Testing mode; loads on demand).
+        var emptyCoro = c.ShimMethod("Platform", "EmptyCoroutine");
+        foreach (var (typeName, methodName) in new[] {
+            ("CombatWarmup337", "Prime412"),
+            ("CombatWarmup337", "Prepare"),
+            ("Bootstrap", "WarmGutShader"),
+            ("Bootstrap", "PreloadBodyVariants") })
         {
-            var il = NewBody(prime);
-            il.Emit(OpCodes.Ldnull);
-            il.Emit(OpCodes.Ret);
-            n++;
+            var m = c.Mod.GetType(typeName)?.Methods.FirstOrDefault(x => x.Name == methodName);
+            if (m != null)
+            {
+                var il = NewBody(m);
+                il.Emit(OpCodes.Call, emptyCoro);
+                il.Emit(OpCodes.Ret);
+                n++;
+            }
         }
         n += PortCredit(c);
         return n;

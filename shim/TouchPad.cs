@@ -65,8 +65,10 @@ namespace GreyShim
         int m_Page;
         Btn m_MenuRmb;
         public static float LookSpeed = 1f, Alpha = 0.55f;
-        Texture2D m_Circle;
-        GUIStyle m_Style;
+        const float DisclaimerHold = 4.2f, DisclaimerFade = 0.8f;
+        float m_DisclaimerStart = -1f;
+        Texture2D m_Circle, m_Pixel;
+        GUIStyle m_Style, m_DisclaimerStyle;
         int m_LastW, m_LastH;
 
         public static bool OnDevice => Application.platform == RuntimePlatform.IPhonePlayer || Application.platform == RuntimePlatform.Android;
@@ -128,10 +130,10 @@ namespace GreyShim
             // page 1: everything else (grid)
             string[] labels = { "LIE", "THROW", "BUTT/CAR LT", "ITEM", "TRAPS", "WPN SEL", "HOLSTER", "LIGHT", "ROPE", "SLOW", "VIEW", "SPAWN", "REGEN", "GOD", "FLY", "ALLY", "X-RAY", "SUPPR", "SELF AIM", "CHAT", "PHOTO",
                                 "1", "2", "3", "4", "5", "6", "7 MEDIC", "MONSTER", "DART SELF", "BOLT-", "BOLT+", "CLEAN", "CLEAR", "DELETE",
-                                "DUMMY+", "NEW DUMMY", "REPLAY", "STATUS", "TUTORIAL", "LOOK-", "LOOK+", "ALPHA" };
+                                "DUMMY+", "NEW DUMMY", "REPLAY", "STATUS", "TUTORIAL", "STANCE", "BULLETS", "NSFW", "BULLET CAM", "LOOK-", "LOOK+", "ALPHA" };
             KeyCode[] keys = { KeyCode.LeftAlt, KeyCode.Mouse2, KeyCode.L, KeyCode.B, KeyCode.C, KeyCode.V, KeyCode.X, KeyCode.G, KeyCode.H, KeyCode.CapsLock, KeyCode.F5, KeyCode.Tab, KeyCode.Y, KeyCode.F2, KeyCode.BackQuote, KeyCode.I, KeyCode.F3, KeyCode.Z, KeyCode.J, KeyCode.T, KeyCode.F4,
                                KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.F7, KeyCode.U, KeyCode.Minus, KeyCode.Equals, KeyCode.K, KeyCode.Comma, KeyCode.Delete,
-                               KeyCode.M, KeyCode.N, KeyCode.F6, KeyCode.F1, KeyCode.F10, KeyCode.None, KeyCode.None, KeyCode.None };
+                               KeyCode.M, KeyCode.N, KeyCode.F6, KeyCode.F1, KeyCode.F10, KeyCode.P, KeyCode.F8, KeyCode.F9, KeyCode.Mouse2, KeyCode.None, KeyCode.None, KeyCode.None };
             int cols = 8;
             float gx = s.xMin + 0.26f * h, gy = T(0.24f), step = 0.12f * h;
             for (int i = 0; i < labels.Length; i++)
@@ -150,11 +152,22 @@ namespace GreyShim
 
         static bool InGame => VCursor.LockState == CursorLockMode.Locked;
 
+        float DisclaimerAlpha()
+        {
+            if (m_DisclaimerStart < 0f) return 1f;
+            float t = Time.realtimeSinceStartup - m_DisclaimerStart;
+            if (t < DisclaimerHold) return 1f;
+            if (t >= DisclaimerHold + DisclaimerFade) return 0f;
+            return 1f - (t - DisclaimerHold) / DisclaimerFade;
+        }
+
         void Update()
         {
             if (!OnDevice) return;
+            if (m_DisclaimerStart < 0f) m_DisclaimerStart = Time.realtimeSinceStartup;
             if (Time.frameCount % 60 == 0) Platform.ApplyFrameRate();   // keep the frame cap off whatever reset it
             if (Screen.width != m_LastW || Screen.height != m_LastH) { m_LastW = Screen.width; m_LastH = Screen.height; Layout(); }
+            if (DisclaimerAlpha() > 0f) { VInput.BeginFrame(); return; }
             float h = Screen.height;
             bool game = InGame;
             if (!game) m_Page = 0;
@@ -272,6 +285,38 @@ namespace GreyShim
         void OnGUI()
         {
             if (!OnDevice || Event.current.type != EventType.Repaint) return;
+            float da = DisclaimerAlpha();
+            if (da > 0f)
+            {
+                GUI.depth = -2000;
+                if (m_Pixel == null) { m_Pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false); m_Pixel.SetPixel(0, 0, Color.white); m_Pixel.Apply(); }
+                if (m_DisclaimerStyle == null)
+                {
+                    m_DisclaimerStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, richText = false };
+                    m_DisclaimerStyle.normal.textColor = Color.white;
+                }
+                float sw = Screen.width, sh = Screen.height;
+                GUI.color = new Color(0f, 0f, 0f, da);
+                GUI.DrawTexture(new Rect(0, 0, sw, sh), m_Pixel);
+                int fs = Mathf.Clamp(Mathf.RoundToInt(sh * 0.042f), 16, 48);
+                m_DisclaimerStyle.fontSize = fs;
+                float blockW = Mathf.Min(sw * 0.86f, sh * 1.4f);
+                float bx = (sw - blockW) * 0.5f;
+                float lineGap = fs * 0.7f;
+                float blockH = fs * 3.0f;
+                float midY = sh * 0.5f;
+                GUI.color = new Color(1f, 1f, 1f, da);
+                GUI.Label(new Rect(bx, midY - lineGap - blockH, blockW, blockH), "Game by LEV FILIPPOV.\nPort made by dev.magician", m_DisclaimerStyle);
+                float sepW = Mathf.Min(sw * 0.42f, sh * 0.75f);
+                float sepH = Mathf.Max(2f, Mathf.Round(sh * 0.003f));
+                GUI.color = new Color(1f, 1f, 1f, 0.45f * da);
+                GUI.DrawTexture(new Rect((sw - sepW) * 0.5f, midY - sepH * 0.5f, sepW, sepH), m_Pixel);
+                GUI.color = new Color(1f, 1f, 1f, da);
+                GUI.Label(new Rect(bx, midY + lineGap, blockW, blockH), "Игра от LEV FILIPPOV.\nПорт сделал dev.magician", m_DisclaimerStyle);
+                GUI.color = Color.white;
+                return;
+            }
+            if (Camera.main == null && Time.realtimeSinceStartup - m_DisclaimerStart < 15f) return;
             GUI.depth = -1000;
             float h = Screen.height;
             bool game = InGame;
