@@ -70,6 +70,66 @@ jobs:
           "
           echo "COLOR_SPACE=Gamma" >> $GITHUB_ENV
 
+      - name: Validate GLES3 shaders (glslangValidator)
+        if: inputs.ref_only != 'true'
+        run: |
+          set -e
+          brew install -q glslang
+          python - <<'PY'
+          import os, subprocess, tempfile, UnityPy
+          from concurrent.futures import ThreadPoolExecutor
+          import sys; sys.path.insert(0, 'tools')
+          import convert_shader as cs
+          from ukblob import read_sub
+
+          env = UnityPy.load('/tmp/data/resources.assets')
+          jobs = []
+          for obj in env.objects:
+              if obj.type.name != 'Shader': continue
+              tt = obj.read_typetree()
+              name = tt['m_ParsedForm']['m_Name']
+              if not name.startswith('Greymeat/'): continue
+              if 9 not in tt['platforms']: continue
+              pi = tt['platforms'].index(9)
+              blob = bytes(tt['compressedBlob'])
+              chunks = cs.platform_chunks(tt, blob, pi)
+              ents = cs.entries_of(chunks)
+              seen = set()
+              for ss in tt['m_ParsedForm']['m_SubShaders']:
+                  for p in ss['m_Passes']:
+                      for lst in p['progVertex']['m_PlayerSubPrograms'][:1]:
+                          for e in lst:
+                              bi = e['m_BlobIndex']
+                              if bi in seen: continue
+                              seen.add(bi)
+                              sub = read_sub(cs.get_seg(chunks, ents[bi]))
+                              jobs.append((name, bi, sub['code']))
+
+          def check(item):
+              name, bi, code = item
+              if b'#ifdef VERTEX\n' not in code or b'#ifdef FRAGMENT\n' not in code:
+                  return (name, bi, 'missing VERTEX/FRAGMENT markers')
+              vs = code.split(b'#ifdef VERTEX\n', 1)[1].split(b'\n#endif\n#ifdef FRAGMENT\n', 1)[0]
+              fs = code.split(b'\n#endif\n#ifdef FRAGMENT\n', 1)[1].rsplit(b'\n#endif', 1)[0]
+              vs = vs.replace(b'#define UNITY_SUPPORTS_UNIFORM_LOCATION 1', b'#define UNITY_SUPPORTS_UNIFORM_LOCATION 0')
+              fs = fs.replace(b'#define UNITY_SUPPORTS_UNIFORM_LOCATION 1', b'#define UNITY_SUPPORTS_UNIFORM_LOCATION 0')
+              with tempfile.TemporaryDirectory() as td:
+                  vp, fp = os.path.join(td, 's.vert'), os.path.join(td, 's.frag')
+                  open(vp, 'wb').write(vs); open(fp, 'wb').write(fs)
+                  r = subprocess.run(['glslangValidator', '-l', vp, fp], capture_output=True, text=True)
+                  if r.returncode != 0:
+                      return (name, bi, (r.stdout + r.stderr).strip()[:600])
+              return None
+
+          with ThreadPoolExecutor(max_workers=8) as ex:
+              errs = [x for x in ex.map(check, jobs) if x is not None]
+          print(f'Validated {len(jobs)} Greymeat/* GLES3 shader programs: {len(errs)} errors')
+          for name, bi, msg in errs[:20]:
+              print(f'FAIL {name} [seg {bi}]:\n{msg}\n')
+          if errs:
+              sys.exit(1)
+          PY
+
       - name: Restore Unity
         id: uc
         uses: actions/cache/restore@v4

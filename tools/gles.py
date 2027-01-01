@@ -33,6 +33,7 @@ _ARG = cs._ARG
 OCC_DOT = re.compile(rb'dot\(\s*' + _ARG + rb',\s*unity_OcclusionMaskSelector\s*\)')
 LPPV_ON = re.compile(rb'unity_ProbeVolumeParams\.x\s*==\s*1\.0')
 SHADOW_LOD = re.compile(rb'textureLod\((hlslcc_zcmp\w+),\s*' + _ARG + rb',\s*0\.0\)')
+BITCAST_ERR = re.compile(rb'ERROR missing components in GetBitcastOp\(\)\((' + _ARG + rb')\)')
 LIGHT_TEX = re.compile(rb'(?<!\w)texture(?:Lod|Bias)?\(\s*(?:_LightTexture0|_LightTextureB0)\s*,')
 
 
@@ -79,6 +80,9 @@ def fix_glsl(src):
     # SampleCmpLevelZero: textureLod on a shadow sampler is not ES 3.0 (GL_EXT_texture_shadow_lod); the
     # shadow map has one mip, so a plain compare lookup is identical
     src = SHADOW_LOD.sub(lambda m: b'texture(' + m.group(1) + b', ' + m.group(2) + b')', src)
+    # HLSLcc emits "ERROR missing components in GetBitcastOp()(boolExpr)" when DXBC movc selects between a float
+    # and a bool (SVT_BOOL -> SVT_FLOAT bitcast). Convert bool to DXBC's 0xffffffff / 0x00000000 bit pattern.
+    src = BITCAST_ERR.sub(lambda m: b'intBitsToFloat(-int(' + m.group(1) + b'))', src)
     return atten_falloff(src)
 
 
