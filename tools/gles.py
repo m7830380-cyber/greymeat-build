@@ -146,6 +146,91 @@ def match_varyings(vs, fs, log):
     return vs
 
 
+UBO_THRESHOLD = 180      # GLES3 guarantees 256 VS / 224 FS default-block vec4 uniforms; move vec4s to a UBO above this
+
+
+def _count_uni_slots(src):
+    n = 0
+    for m in UNI_DECL.finditer(src):
+        if m.group(1).startswith((b'sampler', b'isampler', b'usampler')):
+            continue
+        n += int(m.group(3)) if m.group(3) else 1
+    return n
+
+
+def pack_ubo(vs, fs, vars_, log):
+    """When VS or FS approaches the GLES3 default-block uniform limit (256 VS / 224 FS vec4s),
+    move non-builtin vec4 / vec4[] uniforms into a shared std140 UBO (GM_Globals, binding 0).
+    In std140 every vec4 / vec4[N] is 16-byte aligned with 16-byte stride (zero padding ambiguity),
+    and an unnamed interface block keeps all variable references in the shader body unchanged."""
+    vslots, fslots = _count_uni_slots(vs), _count_uni_slots(fs)
+    if vslots <= UBO_THRESHOLD and fslots <= UBO_THRESHOLD:
+        return vs, fs, [], 0
+    candidates = {}   # name -> arraySize (0 for scalar vec4, N for vec4[N])
+    order = []
+    vs_has, fs_has = False, False
+    for stage_i, src in enumerate((vs, fs)):
+        for m in UNI_DECL.finditer(src):
+            typ, gname, arr = m.group(1), m.group(2).decode(), m.group(3)
+            if typ != b'vec4':
+                continue
+            if gname.startswith(('unity_', 'glstate_', 'hlslcc_')):
+                continue
+            x = vars_.get(gname)
+            if x is None or x.get('struct') or x['isMatrix'] or x['rows'] != 1 or x['cols'] != 4:
+                continue
+            arr_n = int(arr) if arr else 0
+            if (arr_n if arr_n else 1) != max(1, x['arraySize']):
+                continue
+            if gname not in candidates:
+                candidates[gname] = arr_n
+                order.append(gname)
+            elif candidates[gname] != arr_n:
+                continue
+            if stage_i == 0:
+                vs_has = True
+            else:
+                fs_has = True
+    if not order:
+        return vs, fs, [], 0
+
+    moved = set(candidates)
+    block_lines = [b'UNITY_BINDING(0) uniform GM_Globals {']
+    ubo_params, ubo_off = [], 0
+    for gname in order:
+        arr_n = candidates[gname]
+        x = vars_[gname]
+        suffix = (b'[%d]' % arr_n) if arr_n else b''
+        block_lines.append(b'    highp vec4 %s%s;' % (gname.encode(), suffix))
+        ubo_params.append(dict(name=gname, type=x['type'], rows=1, cols=4, isMatrix=0,
+                               arraySize=x['arraySize'], index=ubo_off))
+        ubo_off += 16 * max(1, x['arraySize'])
+    block_lines.append(b'};')
+    block = b'\n'.join(block_lines) + b'\n'
+
+    def rewrite(src, inject):
+        def drop(m):
+            if m.group(1) == b'vec4' and m.group(2).decode() in moved:
+                return b''
+            return m.group(0)
+        src = re.sub(rb'^uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)(?:\[(\d+)\])?;\n?', drop, src, flags=re.M)
+        if inject:
+            anchor = b'#define UNITY_BINDING(x) layout(std140)\n#endif\n'
+            k = src.find(anchor)
+            if k >= 0:
+                k += len(anchor)
+                src = src[:k] + block + src[k:]
+            else:
+                src = re.sub(rb'^(#version[^\n]*\n)', lambda mm: mm.group(1) + block, src, count=1, flags=re.M)
+        return src
+
+    vs = rewrite(vs, vs_has)
+    fs = rewrite(fs, fs_has)
+    log('    UBO GM_Globals: %d vec4s (%d bytes); default slots VS %d->%d FS %d->%d' % (
+        ubo_off // 16, ubo_off, vslots, _count_uni_slots(vs), fslots, _count_uni_slots(fs)))
+    return vs, fs, ubo_params, ubo_off
+
+
 # ---------------- linking ----------------
 def link(v, f, log):
     """v / f: dict(glsl, refl, P, sub, ent). -> (code bytes, params segment, used names)."""
@@ -185,6 +270,8 @@ def link(v, f, log):
         for cn, cb in P['cbs'].items():
             for x in cb['vars']:
                 vars_.setdefault(x['name'], x)
+    vs, fs, ubo_params, ubo_off = pack_ubo(vs, fs, vars_, log)
+    ubo_names = {p['name'] for p in ubo_params}
     params, seen, off = [], set(), 0
     for src in (vs, fs):
         for m in UNI_DECL.finditer(src):
@@ -193,7 +280,7 @@ def link(v, f, log):
                 continue
             mm = re.match(r'hlslcc_mtx(\d)x(\d)(\w+)$', gname)
             name = mm.group(3) if mm else gname
-            if name in seen:
+            if name in seen or name in ubo_names:
                 continue
             seen.add(name)
             x = vars_.get(name)
@@ -208,10 +295,17 @@ def link(v, f, log):
     if params:
         cbs.append(dict(name='$Globals', size=off, params=params, structs=[]))
         binds.append(dict(kind='cb', name='$Globals', index=-1, arraySize=1))
+    if ubo_params:
+        cbs.append(dict(name='GM_Globals', size=ubo_off, params=ubo_params, structs=[]))
+        binds.append(dict(kind='cb', name='GM_Globals', index=0, arraySize=1))
     pseg = write_params(dict(version=cs.BLOB_VERSION, cbs=cbs, binds=binds, tail=b''))
     code = b'#ifdef VERTEX\n' + vs + b'\n#endif\n#ifdef FRAGMENT\n' + fs + b'\n#endif\n'
-    used = ['$Globals'] if params else []
-    used += [p['name'] for p in params] + [b['name'] for b in binds if b['kind'] == 'tex']
+    used = []
+    if params:
+        used.append('$Globals')
+    if ubo_params:
+        used.append('GM_Globals')
+    used += [p['name'] for p in params] + [p['name'] for p in ubo_params] + [b['name'] for b in binds if b['kind'] == 'tex']
     return code, pseg, used
 
 

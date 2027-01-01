@@ -59,6 +59,8 @@ namespace GreyShim
         static TouchPad s_I;
         readonly List<Btn> m_Btns = new List<Btn>();
         readonly Dictionary<int, Btn> m_BtnFinger = new Dictionary<int, Btn>();
+        readonly HashSet<int> m_SeenFingers = new HashSet<int>();
+        readonly List<int> m_DropFingers = new List<int>();
         int m_Stick = -1, m_Look = -1, m_Pointer = -1;
         Vector2 m_StickO, m_StickP, m_LastLook, m_LastScroll;
         bool m_Scroll;
@@ -161,16 +163,26 @@ namespace GreyShim
             return 1f - (t - DisclaimerHold) / DisclaimerFade;
         }
 
+        void ClearTouches()
+        {
+            m_Stick = -1;
+            m_Look = -1;
+            m_Pointer = -1;
+            m_Scroll = false;
+            m_BtnFinger.Clear();
+        }
+
         void Update()
         {
             if (!OnDevice) return;
             if (m_DisclaimerStart < 0f) m_DisclaimerStart = Time.realtimeSinceStartup;
             if (Time.frameCount % 60 == 0) Platform.ApplyFrameRate();   // keep the frame cap off whatever reset it
-            if (Screen.width != m_LastW || Screen.height != m_LastH) { m_LastW = Screen.width; m_LastH = Screen.height; Layout(); }
-            if (DisclaimerAlpha() > 0f) { VInput.BeginFrame(); return; }
+            if (Screen.width != m_LastW || Screen.height != m_LastH) { m_LastW = Screen.width; m_LastH = Screen.height; Layout(); ClearTouches(); }
+            if (DisclaimerAlpha() > 0f) { ClearTouches(); VInput.BeginFrame(); return; }
             float h = Screen.height;
             bool game = InGame;
-            if (!game) m_Page = 0;
+            if (!game) { m_Page = 0; m_Stick = -1; m_Look = -1; }
+            else if (m_Page != 0) { m_Stick = -1; }
 
             // release last frame's held keys (hold buttons and toggles); they are set again below while held / on
             foreach (var b in m_Btns)
@@ -178,12 +190,14 @@ namespace GreyShim
             VInput.SetKey(KeyCode.W, false); VInput.SetKey(KeyCode.A, false); VInput.SetKey(KeyCode.S, false); VInput.SetKey(KeyCode.D, false);
             for (int i = 0; i < 3; i++) VInput.SetMouseButton(i, false);
 
+            m_SeenFingers.Clear();
             int free = 0; Vector2 sum = Vector2.zero; bool havePrim = false; Touch prim = default;
             for (int i = 0; i < Input.touchCount; i++)
             {
                 var t = Input.GetTouch(i);
                 var gp = new Vector2(t.position.x, h - t.position.y);   // GUI coords
                 bool ended = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled;
+                if (!ended) m_SeenFingers.Add(t.fingerId);
                 if (t.phase == TouchPhase.Began)
                 {
                     Btn hit = null;
@@ -206,7 +220,7 @@ namespace GreyShim
                 }
                 if (t.fingerId == m_Stick)
                 {
-                    if (ended || !game) { m_Stick = -1; continue; }
+                    if (ended || !game || m_Page != 0) { m_Stick = -1; continue; }
                     m_StickP = gp;
                     Vector2 d = (m_StickP - m_StickO) / (0.09f * h);
                     if (d.magnitude > 1.6f) m_StickO = m_StickP - d.normalized * 1.6f * 0.09f * h;   // floating stick follows
@@ -228,6 +242,17 @@ namespace GreyShim
                 free++; sum += t.position;
                 if (m_Pointer < 0 && !m_Scroll) m_Pointer = t.fingerId;
                 if (t.fingerId == m_Pointer) { prim = t; havePrim = true; }
+            }
+            // Drop any tracked finger that vanished without Ended/Canceled (Android multi-touch / system gestures).
+            if (m_Stick >= 0 && !m_SeenFingers.Contains(m_Stick)) m_Stick = -1;
+            if (m_Look >= 0 && !m_SeenFingers.Contains(m_Look)) m_Look = -1;
+            if (m_Pointer >= 0 && !m_SeenFingers.Contains(m_Pointer)) m_Pointer = -1;
+            if (m_BtnFinger.Count > 0)
+            {
+                m_DropFingers.Clear();
+                foreach (var kv in m_BtnFinger)
+                    if (!m_SeenFingers.Contains(kv.Key)) m_DropFingers.Add(kv.Key);
+                for (int i = 0; i < m_DropFingers.Count; i++) m_BtnFinger.Remove(m_DropFingers[i]);
             }
             foreach (var b in m_Btns)
                 if (b.Kind == Kind.Toggle && b.On && b.Page != -2)
@@ -280,11 +305,14 @@ namespace GreyShim
             if (b.Key != KeyCode.None) VInput.TapKey(b.Key, 2);
         }
 
-        void OnApplicationPause(bool p) { if (p) { VInput.ReleaseAll(); PlayerPrefs.Save(); } }
+        void OnApplicationPause(bool p) { if (p) { ClearTouches(); VInput.ReleaseAll(); PlayerPrefs.Save(); } }
+        void OnApplicationFocus(bool f) { if (!f) { ClearTouches(); VInput.ReleaseAll(); } }
 
         void OnGUI()
         {
             if (!OnDevice || Event.current.type != EventType.Repaint) return;
+            var prevMat = GUI.matrix;
+            GUI.matrix = Matrix4x4.identity;
             float da = DisclaimerAlpha();
             if (da > 0f)
             {
@@ -314,9 +342,10 @@ namespace GreyShim
                 GUI.color = new Color(1f, 1f, 1f, da);
                 GUI.Label(new Rect(bx, midY + lineGap, blockW, blockH), "Игра от LEV FILIPPOV.\nПорт сделал dev.magician", m_DisclaimerStyle);
                 GUI.color = Color.white;
+                GUI.matrix = prevMat;
                 return;
             }
-            if (Camera.main == null && Time.realtimeSinceStartup - m_DisclaimerStart < 15f) return;
+            if (Camera.main == null && Time.realtimeSinceStartup - m_DisclaimerStart < 15f) { GUI.matrix = prevMat; return; }
             GUI.depth = -1000;
             float h = Screen.height;
             bool game = InGame;
@@ -333,7 +362,7 @@ namespace GreyShim
                 GUI.color = new Color(1, 1, 1, Mathf.Min(1f, Alpha + 0.35f));
                 GUI.Label(r, b.Label, m_Style);
             }
-            if (game && m_Stick >= 0)
+            if (game && m_Page == 0 && m_Stick >= 0 && Input.touchCount > 0 && Camera.main != null && Camera.main.isActiveAndEnabled)
             {
                 float rr = 0.09f * h;
                 GUI.color = new Color(1, 1, 1, Alpha * 0.5f);
@@ -343,6 +372,7 @@ namespace GreyShim
                 GUI.DrawTexture(new Rect(k.x - rr * 0.45f, k.y - rr * 0.45f, rr * 0.9f, rr * 0.9f), m_Circle);
             }
             GUI.color = Color.white;
+            GUI.matrix = prevMat;
         }
 
         static Texture2D MakeCircle(int n)
