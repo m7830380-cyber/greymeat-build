@@ -302,6 +302,9 @@ def link(v, f, log):
     if ubo_params:
         cbs.append(dict(name='GM_Globals', size=ubo_off, params=ubo_params, structs=[]))
         binds.append(dict(kind='cb', name='GM_Globals', index=0, arraySize=1))
+    if b'layout(std430' in vs or b'layout(std430' in fs:
+        vs = vs.replace(b'#version 300 es', b'#version 310 es', 1)
+        fs = fs.replace(b'#version 300 es', b'#version 310 es', 1)
     pseg = write_params(dict(version=cs.BLOB_VERSION, cbs=cbs, binds=binds, tail=b''))
     code = b'#ifdef VERTEX\n' + vs + b'\n#endif\n#ifdef FRAGMENT\n' + fs + b'\n#endif\n'
     used = []
