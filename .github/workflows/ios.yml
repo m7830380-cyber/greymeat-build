@@ -96,6 +96,60 @@ jobs:
           XC=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1)
           sudo xcode-select -s "$XC"; xcodebuild -version
 
+      - name: Validate Metal shaders (xcrun metal)
+        if: inputs.skip_unity != 'true' && inputs.ref_only != 'true'
+        run: |
+          set -e
+          python - <<'PY'
+          import struct, subprocess, sys, UnityPy
+          from concurrent.futures import ThreadPoolExecutor
+          sys.path.insert(0, 'tools')
+          import convert_shader as cs
+          from ukblob import read_sub
+
+          env = UnityPy.load('/tmp/data/resources.assets')
+          jobs = []
+          for obj in env.objects:
+              if obj.type.name != 'Shader': continue
+              tt = obj.read_typetree()
+              name = tt['m_ParsedForm']['m_Name']
+              if not name.startswith('Greymeat/'): continue
+              if 14 not in tt['platforms']: continue
+              pi = tt['platforms'].index(14)
+              blob = bytes(tt['compressedBlob'])
+              chunks = cs.platform_chunks(tt, blob, pi)
+              ents = cs.entries_of(chunks)
+              seen = set()
+              for ss in tt['m_ParsedForm']['m_SubShaders']:
+                  for p in ss['m_Passes']:
+                      for prog in ('progVertex', 'progFragment'):
+                          for lst in p[prog]['m_PlayerSubPrograms'][:1]:
+                              for e in lst:
+                                  bi = e['m_BlobIndex']
+                                  if bi in seen: continue
+                                  seen.add(bi)
+                                  sub = read_sub(cs.get_seg(chunks, ents[bi]))
+                                  code = sub['code']
+                                  off = struct.unpack_from('<I', code, 12)[0]
+                                  jobs.append((name, bi, code[off:]))
+
+          def check(item):
+              name, bi, msl = item
+              r = subprocess.run(['xcrun', '-sdk', 'iphoneos', 'metal', '-x', 'metal', '-c', '-o', '/dev/null', '-'],
+                                 input=msl, capture_output=True)
+              if r.returncode != 0:
+                  return (name, bi, (r.stdout + r.stderr).decode('utf8', 'replace').strip()[:600])
+              return None
+
+          with ThreadPoolExecutor(max_workers=8) as ex:
+              errs = [x for x in ex.map(check, jobs) if x is not None]
+          print(f'Validated {len(jobs)} Greymeat/* Metal shaders: {len(errs)} errors')
+          for name, bi, msg in errs[:20]:
+              print(f'FAIL {name} [seg {bi}]:\n{msg}\n')
+          if errs:
+              sys.exit(1)
+          PY
+
       - name: Restore Unity
         if: inputs.skip_unity != 'true'
         id: uc

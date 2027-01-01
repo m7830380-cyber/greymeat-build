@@ -282,6 +282,9 @@ def output_remap(msl):
     return re.sub(rb'xlt_remap_o\[(\d)\]', rb'rp_output_remap_\1', out)
 
 
+MTL_BOOL_BITCAST = re.compile(rb'as_type<(float|int|uint)([234]?)>\((u_xlatb\w+(?:\.[xyzw]{1,4})?)\)')
+
+
 def fix_msl(msl, is_vs):
     if is_vs:
         msl = msl.replace(b'[[ position ]]', b'[[ position, invariant ]]')
@@ -290,6 +293,11 @@ def fix_msl(msl, is_vs):
             msl = framebuffer_fetch(msl)
         msl = output_remap(msl)
         msl = atten_falloff(msl)
+    # HLSLcc emits as_type<float>(u_xlatbN) for DXBC SVT_BOOL -> SVT_FLOAT bitcasts, which fails Metal
+    # compilation because sizeof(bool)==1 != sizeof(float)==4. Widen to DXBC's 0xffffffff / 0 bit pattern.
+    msl = MTL_BOOL_BITCAST.sub(
+        lambda m: b'as_type<' + m.group(1) + m.group(2) + b'>(uint' + m.group(2) + b'(' + m.group(3) + b') * 0xffffffffu)',
+        msl)
     return shadow_sampler(no_lppv(msl))
 
 
